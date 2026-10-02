@@ -1,13 +1,13 @@
 {
   "name": "ditaai",
-  "version": "0.3.0-8cd37b0-1793603292",
+  "version": "0.3.0-358bf6c-1796991315",
   "private": true,
   "description": "Turn web pages into private, local audio",
   "type": "module",
   "scripts": {
     "dev": "wxt",
     "dev:firefox": "wxt -b firefox",
-    "build": "wxt build",
+    "build": "node scripts/sync-pdfjs-assets.mjs && wxt build",
     "build:firefox": "wxt build -b firefox",
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
@@ -40,6 +40,7 @@
   "dependencies": {
     "fflate": "^0.8.3",
     "onnxruntime-web": "^1.27.0",
+    "pdfjs-dist": "6.3.289",
     "phonemizer": "^1.2.1",
     "phonon-tts": "0.6.0"
   }
