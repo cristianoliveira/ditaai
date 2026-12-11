@@ -307,9 +307,9 @@ describe('PdfPlayer', () => {
         (pageNumber: number, _canvas: HTMLCanvasElement, layer: HTMLElement) => {
           if (options?.failPages?.includes(pageNumber)) return Promise.reject(new Error('boom'));
           const text = pageNumber === 1 ? 'Orchid opens the story.' : 'Cedar closes the story.';
-          for (const part of text.split(' the ')) {
+          for (const part of text.split(' ')) {
             const span = document.createElement('span');
-            span.textContent = `${part} `;
+            span.textContent = part;
             span.style.width = `${(part.length + 1) * 10}px`;
             span.style.height = '12px';
             layer.append(span);
@@ -403,6 +403,18 @@ describe('PdfPlayer', () => {
 
       const mark = elements.pages.querySelector('mark[data-active-word="true"]');
       expect(mark?.textContent).toBe('Orchid');
+    });
+
+    it('maps spoken spaces between adjacent PDF text runs to the right word', async () => {
+      const { player } = renderingPlayer();
+      player.show(twoPageDocument());
+      await vi.waitFor(() => expect(player.paintedPages).toEqual([1, 2]));
+      void player.play();
+
+      sequencer.emitBoundary({ charIndex: 'Orchid opens the '.length, charLength: 5 });
+
+      const marks = elements.pages.querySelectorAll('mark[data-active-word]');
+      expect(Array.from(marks, (mark) => mark.textContent)).toEqual(['story.']);
     });
 
     it('keeps accessible-text highlighting when a page fails to paint', async () => {

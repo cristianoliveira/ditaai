@@ -128,8 +128,16 @@ test.describe('extensionless PDF URLs', () => {
       const reader = await consentAndOpenReader(context, extensionId, 'pdf/2610.27251');
       await expect(reader.locator('#pdf-page-position')).toHaveText('Page 1 of 2');
 
+      const controls = reader.getByRole('region', { name: 'Playback controls' });
+      const viewport = reader.viewportSize();
+      const beforeScroll = await controls.boundingBox();
+      if (!viewport || !beforeScroll) throw new Error('Playback controls are not in view');
+      expect(viewport.height - (beforeScroll.y + beforeScroll.height)).toBeLessThan(32);
+      await reader.locator('section[data-page-number="2"]').scrollIntoViewIfNeeded();
+      expect(await controls.boundingBox()).toEqual(beforeScroll);
+
       const activeWord = reader.locator('.textLayer mark[data-active-word="true"]');
-      await reader.getByRole('button', { name: 'Play', exact: true }).click();
+      await controls.getByRole('button', { name: 'Play', exact: true }).click();
       await expect(activeWord).toBeVisible();
       await expect(activeWord).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
       await expect(activeWord).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

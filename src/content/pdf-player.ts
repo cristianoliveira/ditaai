@@ -60,10 +60,8 @@ const RENDER_WINDOW = 1;
  * callbacks. Controls mirror HTML playback: play/pause/resume/stop,
  * next/previous page, live rate, and a natural end-of-document idle.
  *
- * Word-level highlighting uses the accessible text layer (`highlightWord` on
- * the section element) rather than canvas-glyph overlay.  This guarantees
- * correct alignment on the text that is actually spoken; the canvas shows the
- * original PDF layout in parallel.
+ * Word-level highlighting follows narration offsets in the selectable text
+ * layer, leaving the original canvas glyphs untouched.
  */
 export class PdfPlayer {
   private sections: PdfSection[] = [];
@@ -245,12 +243,11 @@ export class PdfPlayer {
     if (!section) return;
     this.clearWordHighlights();
 
-    // Highlight the accessible text inside the section.  For painted pages
-    // the canvas shows the original layout above this text; the mark tracks
-    // the spoken word on the reading text.  TextLayer overlay would need
-    // font-metric-aware canvas measurement — deferred.
-    highlightWord(section.element, event.charIndex, event.charLength);
-    for (const mark of section.element.querySelectorAll('mark.dita-word-highlight')) {
+    const text = section.layer ?? section.fallback;
+    // Extraction joins PDF.js text runs with spaces. The selectable layer
+    // positions each run separately without inserting those spaces into the DOM.
+    highlightWord(text, event.charIndex, event.charLength, { separateTextNodes: !!section.layer });
+    for (const mark of text.querySelectorAll('mark.dita-word-highlight')) {
       mark.setAttribute('data-active-word', 'true');
     }
   }

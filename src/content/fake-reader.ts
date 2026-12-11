@@ -1,4 +1,4 @@
-import type { BoundaryEvent, SpeakOptions, TextReader } from '../domain/audio/text-reader';
+import type { SpeakOptions, TextReader } from '../domain/audio/text-reader';
 
 /**
  * Fake TextReader for E2E tests. Fires synthetic word-boundary events
@@ -14,7 +14,7 @@ export class FakeBoundaryReader implements TextReader {
   async speak(text: string, options?: SpeakOptions): Promise<void> {
     const offset = options?.resumeFromChar ?? 0;
     const speakText = offset > 0 ? text.slice(offset) : text;
-    const words = speakText.match(/\S+/g) ?? [];
+    const words = Array.from(speakText.matchAll(/\S+/g));
     if (words.length === 0) return;
 
     const intervalMs = 50;
@@ -23,34 +23,18 @@ export class FakeBoundaryReader implements TextReader {
     return new Promise<void>((resolve) => {
       this.resolveSpeak = resolve;
       this.timer = setInterval(() => {
-        if (idx >= words.length) {
+        const word = words[idx++];
+        if (!word) {
           this.clearTimer();
           this.resolveSpeak?.();
           this.resolveSpeak = null;
           return;
         }
 
-        const word = words[idx];
-        if (!word) {
-          idx++;
-          return;
-        }
-
-        let charPos = speakText.indexOf(word);
-        if (idx > 0) {
-          const prev = words[idx - 1];
-          if (prev) {
-            const prevIdx = speakText.indexOf(prev);
-            charPos = speakText.indexOf(word, prevIdx + prev.length);
-          }
-        }
-
         options?.onBoundary?.({
-          charIndex: Math.max(0, charPos) + offset,
-          charLength: word.length,
-        } as BoundaryEvent);
-
-        idx++;
+          charIndex: word.index + offset,
+          charLength: word[0].length,
+        });
       }, intervalMs);
     });
   }

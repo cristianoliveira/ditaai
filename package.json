@@ -1,6 +1,6 @@
 {
   "name": "ditaai",
-  "version": "0.3.0-521bbeb-1796993314",
+  "version": "0.3.0-41cee42-1796993870",
   "private": true,
   "description": "Turn web pages into private, local audio",
   "type": "module",

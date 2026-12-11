@@ -6,7 +6,7 @@ export interface RenderablePdfPage {
     viewport: { width: number; height: number };
     transform?: number[];
   }): { cancel(): void; promise: Promise<void> };
-  streamTextContent(params?: { disableNormalization?: boolean }): ReadableStream;
+  streamTextContent(): ReadableStream;
   cleanup?(): void;
 }
 
@@ -86,7 +86,8 @@ export class PdfPageRenderer {
           viewport: unknown;
         }) => TextLayerLike
       )({
-        textContentSource: this.page.streamTextContent({ disableNormalization: true }),
+        // Match the default normalization of getTextContent() used for narration.
+        textContentSource: this.page.streamTextContent(),
         container: layer,
         viewport,
       });

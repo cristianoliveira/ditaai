@@ -8,8 +8,50 @@
     main {
       max-width: 900px;
       margin: 0 auto;
-      padding: 0 1rem 3rem;
+      padding: 0 1rem 9rem;
     }
+    #pdf-controls {
+      position: fixed;
+      z-index: 3;
+      bottom: max(1rem, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      box-sizing: border-box;
+      width: max-content;
+      max-width: calc(100% - 2rem);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 1.5rem;
+      background: #171717;
+      color: #fff;
+      box-shadow: 0 4px 24px #0005;
+      font: 0.875rem system-ui, sans-serif;
+    }
+    #pdf-controls button {
+      display: inline-grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: #333;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    #pdf-controls button:hover { background: #4a4a4a; }
+    #pdf-controls button[data-action="play"] { background: var(--dita-accent); color: #161616; }
+    #pdf-controls button[data-action="play"]:hover { background: var(--dita-accent-hover); }
+    #pdf-controls button[data-action="stop"] { background: var(--dita-stop); }
+    #pdf-controls button[data-action="stop"]:hover { background: var(--dita-stop-hover); }
+    #pdf-controls svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
+    #pdf-controls input { width: 6rem; accent-color: var(--dita-accent); }
+    #pdf-page-position { white-space: nowrap; }
     #pdf-pages section {
       position: relative;
       margin: 1.5rem auto;
@@ -89,18 +131,18 @@
     <header>
       <h1>PDF reader</h1>
       <p id="pdf-status" role="status">Preparing this document…</p>
-      <output id="pdf-page-position" aria-live="polite"></output>
     </header>
+    <section id="pdf-pages" aria-label="Document text"></section>
     <section id="pdf-controls" aria-label="Playback controls">
-      <button type="button" data-action="play">Play</button>
-      <button type="button" data-action="pause">Pause</button>
-      <button type="button" data-action="stop">Stop</button>
-      <button type="button" data-action="previous" aria-label="Previous page">Previous page</button>
-      <button type="button" data-action="next" aria-label="Next page">Next page</button>
+      <button type="button" data-action="play" aria-label="Play" title="Play">Play</button>
+      <button type="button" data-action="pause" aria-label="Pause" title="Pause">Pause</button>
+      <button type="button" data-action="stop" aria-label="Stop" title="Stop">Stop</button>
+      <button type="button" data-action="previous" aria-label="Previous page" title="Previous page">⏮</button>
+      <button type="button" data-action="next" aria-label="Next page" title="Next page">⏭</button>
+      <output id="pdf-page-position" aria-live="polite"></output>
       <label for="pdf-rate">Speed</label>
       <input id="pdf-rate" data-role="rate" type="range" min="0.5" max="2" step="0.1" value="1" />
     </section>
-    <section id="pdf-pages" aria-label="Document text"></section>
   </main>
   <script type="module" src="./main.ts"></script>
 </body>

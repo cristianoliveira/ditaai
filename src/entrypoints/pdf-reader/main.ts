@@ -18,6 +18,8 @@ import {
   openPdfDocument,
 } from '../../infra/pdf/pdf-document';
 import { logger } from '../../lib/logger';
+import { PAUSE_ICON, PLAY_ICON, STOP_ICON } from '../../ui/icons';
+import { theme } from '../../ui/theme';
 
 const REQUEST_ID_PARAM = 'request';
 
@@ -73,6 +75,18 @@ async function main(): Promise<void> {
   const stop = document.querySelector<HTMLButtonElement>('[data-action="stop"]');
   const previous = document.querySelector<HTMLButtonElement>('[data-action="previous"]');
   const next = document.querySelector<HTMLButtonElement>('[data-action="next"]');
+  root.style.setProperty('--dita-accent', theme.accent);
+  root.style.setProperty('--dita-accent-hover', theme.accentHover);
+  root.style.setProperty('--dita-stop', theme.stop);
+  root.style.setProperty('--dita-stop-hover', theme.stopHover);
+  for (const [button, icon] of [
+    [play, PLAY_ICON],
+    [pause, PAUSE_ICON],
+    [stop, STOP_ICON],
+  ] as const) {
+    if (button) button.innerHTML = icon;
+  }
+
   play?.addEventListener('click', () => {
     if (sequencer.getState().paused) {
       player.resume();

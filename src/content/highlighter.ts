@@ -61,7 +61,7 @@ interface Word {
 
 /** Walk text nodes and group non-whitespace runs into words, tracking each
  * word's offset in the collapsed string (words joined by single spaces). */
-function buildWords(root: Element): Word[] {
+function buildWords(root: Element, separateTextNodes: boolean): Word[] {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const words: Word[] = [];
   let collapsedPos = 0;
@@ -70,6 +70,10 @@ function buildWords(root: Element): Word[] {
 
   let node = walker.nextNode() as Text | null;
   while (node) {
+    if (separateTextNodes) {
+      current = null;
+      prevWasSpace = true;
+    }
     const text = node.data ?? '';
     for (let i = 0; i < text.length; i++) {
       const ch = text[i] ?? '';
@@ -113,11 +117,16 @@ export function clearHighlight(element: Element): void {
 
 /** Highlight the word at a collapsed-string offset, robust to whitespace and
  * inline children. charLength may be 0 (some Chrome builds omit it). */
-export function highlightWord(element: Element, charIndex: number, _charLength: number): void {
+export function highlightWord(
+  element: Element,
+  charIndex: number,
+  _charLength: number,
+  { separateTextNodes = false } = {},
+): void {
   injectStyle();
   clearHighlight(element);
 
-  const word = buildWords(element).find(
+  const word = buildWords(element, separateTextNodes).find(
     (w) => charIndex >= w.collapsedStart && charIndex < w.collapsedStart + w.length,
   );
   if (!word) return;
