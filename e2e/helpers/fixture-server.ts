@@ -92,7 +92,10 @@ export async function startFixtureServer(): Promise<FixtureServer> {
 
         if (await serveDownloadRoute(url, res)) return;
 
-        const filePath = path.join(fixturesDir, url.pathname);
+        // Mirror arXiv's extensionless paper URL without reaching the network.
+        const fixturePath =
+          url.pathname === '/pdf/2610.27251' ? '/two-page-text.pdf' : url.pathname;
+        const filePath = path.join(fixturesDir, fixturePath);
         // Prevent path traversal.
         if (!filePath.startsWith(fixturesDir)) {
           res.writeHead(403);

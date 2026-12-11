@@ -69,11 +69,12 @@ test.describe('extensionless PDF URLs', () => {
     // The fixture tab must be the ACTIVE tab before the popup loads: its
     // main() resolves the active tab exactly once at startup.
     await tab.bringToFront();
-    await ext.evaluate(async () => {
-      await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html'), active: false });
-    });
-
-    const popup = await context.waitForEvent('page', { timeout: 15_000 });
+    const [popup] = await Promise.all([
+      context.waitForEvent('page', { timeout: 15_000 }),
+      ext.evaluate(async () => {
+        await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html'), active: false });
+      }),
+    ]);
     // The action must be offered exactly when the page content is unusable.
     // On application/pdf URLs the content script answers from the native
     // viewer with an empty document; whether the popup still offers the
@@ -112,6 +113,26 @@ test.describe('extensionless PDF URLs', () => {
 
       await reader.locator('button[data-action="stop"]').click();
       expect(external.size, `unexpected external requests: ${[...external].join(', ')}`).toBe(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await harness.close();
+    }
+  });
+
+  test('plays and highlights a PDF served from an arXiv-style path', async () => {
+    const harness = await launchExtensionContext();
+    try {
+      const { context, extensionId, errors } = harness;
+      await enableFakeReader(context);
+
+      const reader = await consentAndOpenReader(context, extensionId, 'pdf/2610.27251');
+      await expect(reader.locator('#pdf-page-position')).toHaveText('Page 1 of 2');
+
+      const activeWord = reader.locator('.textLayer mark[data-active-word="true"]');
+      await reader.getByRole('button', { name: 'Play', exact: true }).click();
+      await expect(activeWord).toBeVisible();
+      await reader.getByRole('button', { name: 'Stop', exact: true }).click();
+      await expect(activeWord).toHaveCount(0);
       expect(errors).toEqual([]);
     } finally {
       await harness.close();
