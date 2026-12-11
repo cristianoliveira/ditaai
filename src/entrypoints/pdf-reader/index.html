@@ -68,8 +68,9 @@
     .textLayer .markedContent {
       display: contents;
     }
-    .textLayer .highlight { /* DitaAi word overlay inherits amber */ }
     .textLayer mark.dita-word-highlight {
+      /* The PDF canvas already draws the letters. Paint only the highlight. */
+      color: transparent;
       padding: 0;
       margin: 0;
       border-radius: 2px;

@@ -131,6 +131,8 @@ test.describe('extensionless PDF URLs', () => {
       const activeWord = reader.locator('.textLayer mark[data-active-word="true"]');
       await reader.getByRole('button', { name: 'Play', exact: true }).click();
       await expect(activeWord).toBeVisible();
+      await expect(activeWord).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+      await expect(activeWord).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await reader.getByRole('button', { name: 'Stop', exact: true }).click();
       await expect(activeWord).toHaveCount(0);
       expect(errors).toEqual([]);
