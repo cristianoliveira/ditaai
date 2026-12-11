@@ -28,6 +28,7 @@ interface PdfPlayerDeps {
   elements: PdfPlayerElements;
   /** Persists the committed rate — shared with HTML playback. */
   saveRate: (rate: number) => Promise<void>;
+  onPositionChange?(index: number): void;
   /** Renders one original page (canvas + text layer) at fit-width scale.
    * Absent in degraded mode: sections keep accessible text only. */
   renderPage?(
@@ -68,6 +69,7 @@ export class PdfPlayer {
   private segments: string[] = [];
   private totalPages = 0;
   private rate = 1;
+  private highlightEnabled = true;
   private mounted = false;
   private playToken = 0;
   private renderGeneration = 0;
@@ -186,14 +188,22 @@ export class PdfPlayer {
       direction === 'forward'
         ? Math.min(current + 1, this.segments.length - 1)
         : Math.max(current - 1, 0);
-    if (target === current) return;
+    if (target !== current) this.jumpTo(target);
+  }
 
+  jumpTo(target: number): void {
+    if (!this.mounted || !this.sections[target]) return;
     const state = this.sequencer.getState();
     if (!state.playing && !state.paused) {
       void this.play(target);
       return;
     }
-    this.sequencer.seek(target);
+    if (target !== state.current) this.sequencer.seek(target);
+  }
+
+  setHighlightEnabled(enabled: boolean): void {
+    this.highlightEnabled = enabled;
+    if (!enabled) this.clearWordHighlights();
   }
 
   /** Apply a rate live; the entrypoint persists it via commitRate. */
@@ -238,6 +248,7 @@ export class PdfPlayer {
   }
 
   private onBoundary(event: { charIndex: number; charLength: number }): void {
+    if (!this.highlightEnabled) return;
     const index = this.sequencer.getState().current;
     const section = this.sections[index];
     if (!section) return;
@@ -322,6 +333,7 @@ export class PdfPlayer {
       return;
     }
     this.elements.position.textContent = `Page ${section.page} of ${this.totalPages}`;
+    this.deps.onPositionChange?.(index);
   }
 
   private clearPages(): void {

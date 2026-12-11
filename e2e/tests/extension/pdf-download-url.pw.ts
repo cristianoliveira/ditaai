@@ -105,13 +105,13 @@ test.describe('extensionless PDF URLs', () => {
       await expect(reader.locator('#pdf-reader')).toHaveAttribute('data-pdf-state', 'ready', {
         timeout: 20_000,
       });
-      await reader.locator('button[data-action="play"]').click();
+      await reader.getByRole('button', { name: 'Play page audio' }).click();
       await expect(reader.locator('.textLayer mark[data-active-word="true"]').first()).toBeVisible({
         timeout: 10_000,
       });
       await expect(reader.locator('#pdf-page-position')).toHaveText('Page 1 of 2');
 
-      await reader.locator('button[data-action="stop"]').click();
+      await reader.getByRole('button', { name: 'Stop page audio' }).click();
       expect(external.size, `unexpected external requests: ${[...external].join(', ')}`).toBe(0);
       expect(errors).toEqual([]);
     } finally {
@@ -128,20 +128,27 @@ test.describe('extensionless PDF URLs', () => {
       const reader = await consentAndOpenReader(context, extensionId, 'pdf/2610.27251');
       await expect(reader.locator('#pdf-page-position')).toHaveText('Page 1 of 2');
 
-      const controls = reader.getByRole('region', { name: 'Playback controls' });
+      const controls = reader.getByRole('region', { name: 'DitaAi playback controls' });
+      await expect(controls).toBeVisible();
+      await expect(controls.getByRole('button', { name: 'Jump to page' })).toBeVisible();
+      await expect(controls.getByRole('button', { name: 'Select what to read' })).toHaveCount(0);
       const viewport = reader.viewportSize();
-      const beforeScroll = await controls.boundingBox();
-      if (!viewport || !beforeScroll) throw new Error('Playback controls are not in view');
-      expect(viewport.height - (beforeScroll.y + beforeScroll.height)).toBeLessThan(32);
+      if (!viewport) throw new Error('Reader has no viewport');
+      const bottomGap = async () => {
+        const box = await controls.boundingBox();
+        return box ? viewport.height - (box.y + box.height) : Number.POSITIVE_INFINITY;
+      };
+      expect(await bottomGap()).toBeLessThan(32);
       await reader.locator('section[data-page-number="2"]').scrollIntoViewIfNeeded();
-      expect(await controls.boundingBox()).toEqual(beforeScroll);
+      expect(await bottomGap()).toBeLessThan(32);
 
       const activeWord = reader.locator('.textLayer mark[data-active-word="true"]');
-      await controls.getByRole('button', { name: 'Play', exact: true }).click();
+      await controls.getByRole('button', { name: 'Play page audio' }).click();
+      await expect(controls.getByRole('button', { name: 'Pause page audio' })).toBeVisible();
       await expect(activeWord).toBeVisible();
       await expect(activeWord).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
       await expect(activeWord).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-      await reader.getByRole('button', { name: 'Stop', exact: true }).click();
+      await controls.getByRole('button', { name: 'Stop page audio' }).click();
       await expect(activeWord).toHaveCount(0);
       expect(errors).toEqual([]);
     } finally {
@@ -286,7 +293,7 @@ test.describe('extensionless PDF URLs', () => {
       });
       await expect(reader.locator('#pdf-status')).toBeVisible();
       await expect(reader.locator('#pdf-status')).toHaveAttribute('role', 'alert');
-      await reader.locator('button[data-action="play"]').click();
+      await expect(reader.getByRole('region', { name: 'DitaAi playback controls' })).toHaveCount(0);
       await expect(reader.locator('mark')).toHaveCount(0);
 
       // The browser logs the 401 as a console error — that IS the scenario.
@@ -310,7 +317,7 @@ test.describe('extensionless PDF URLs', () => {
       });
       const status = await reader.locator('#pdf-status').textContent();
       expect(status?.toLowerCase()).toContain('large');
-      await reader.locator('button[data-action="play"]').click();
+      await expect(reader.getByRole('region', { name: 'DitaAi playback controls' })).toHaveCount(0);
       await expect(reader.locator('mark')).toHaveCount(0);
 
       expect(external.size).toBe(0);
@@ -334,7 +341,7 @@ test.describe('extensionless PDF URLs', () => {
       });
       const status = await reader.locator('#pdf-status').textContent();
       expect(status?.toLowerCase()).toContain('timed out');
-      await reader.locator('button[data-action="play"]').click();
+      await expect(reader.getByRole('region', { name: 'DitaAi playback controls' })).toHaveCount(0);
       await expect(reader.locator('mark')).toHaveCount(0);
 
       expect(external.size).toBe(0);

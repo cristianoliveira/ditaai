@@ -20,7 +20,7 @@ export interface WidgetCallbacks {
   onPause(): void;
   onResume(): void;
   onStop(): void;
-  onClose(): void;
+  onClose?(): void;
   onJump?(direction: JumpDirection): void;
   onJumpToParagraph?(paragraphIndex: number): void;
   onSettings?(): void;
@@ -29,6 +29,7 @@ export interface WidgetCallbacks {
   onClearSelection?(): void;
   onDictionary?(): void;
   onChangeRate?(rate: number): void;
+  onCommitRate?(): void;
   onChangeVolume?(volume: number): void;
 }
 
@@ -334,6 +335,7 @@ export class DitaWidget {
   private currentParagraph = 0;
   private state: WidgetState = 'idle';
   private highlightEnabled = true;
+  private readonly navigationUnit: 'paragraph' | 'page';
   private readonly callbacks: WidgetCallbacks;
   private readonly onDocumentClick = (): void => this.closeParagraphPopover();
 
@@ -344,9 +346,12 @@ export class DitaWidget {
       rate?: number;
       volume?: number;
       selection?: string | null;
+      navigationUnit?: 'paragraph' | 'page';
+      rateStep?: number;
     },
   ) {
     this.callbacks = callbacks;
+    this.navigationUnit = options?.navigationUnit ?? 'paragraph';
     this.highlightEnabled = options?.highlightEnabled ?? true;
     const initialSelection = options?.selection ?? null;
     const initialRate = options?.rate ?? 1;
@@ -404,13 +409,13 @@ export class DitaWidget {
     const prevBtn = document.createElement('button');
     prevBtn.className = 'dita-btn dita-btn-jump';
     prevBtn.textContent = '⏮';
-    prevBtn.setAttribute('aria-label', 'Previous paragraph');
+    prevBtn.setAttribute('aria-label', `Previous ${this.navigationUnit}`);
     prevBtn.addEventListener('click', () => callbacks.onJump?.('backward'));
 
     const nextBtn = document.createElement('button');
     nextBtn.className = 'dita-btn dita-btn-jump';
     nextBtn.textContent = '⏭';
-    nextBtn.setAttribute('aria-label', 'Next paragraph');
+    nextBtn.setAttribute('aria-label', `Next ${this.navigationUnit}`);
     nextBtn.addEventListener('click', () => callbacks.onJump?.('forward'));
 
     this.paragraphGroup = document.createElement('div');
@@ -424,7 +429,7 @@ export class DitaWidget {
     this.paragraphBtn.className = 'dita-btn-paragraphs';
     this.paragraphBtn.type = 'button';
     this.paragraphBtn.textContent = '☰';
-    this.paragraphBtn.setAttribute('aria-label', 'Jump to paragraph');
+    this.paragraphBtn.setAttribute('aria-label', `Jump to ${this.navigationUnit}`);
     this.paragraphBtn.setAttribute('aria-expanded', 'false');
     this.paragraphBtn.setAttribute('aria-haspopup', 'listbox');
     this.paragraphBtn.addEventListener('click', (event) => {
@@ -439,12 +444,12 @@ export class DitaWidget {
     this.paragraphPopover.id = 'dita-paragraph-results';
     this.paragraphPopover.hidden = true;
     this.paragraphPopover.setAttribute('role', 'listbox');
-    this.paragraphPopover.setAttribute('aria-label', 'Jump to paragraph');
+    this.paragraphPopover.setAttribute('aria-label', `Jump to ${this.navigationUnit}`);
     this.paragraphSearchInput = document.createElement('input');
     this.paragraphSearchInput.className = 'dita-paragraph-search';
     this.paragraphSearchInput.type = 'search';
-    this.paragraphSearchInput.placeholder = 'Find a paragraph';
-    this.paragraphSearchInput.setAttribute('aria-label', 'Find a paragraph');
+    this.paragraphSearchInput.placeholder = `Find a ${this.navigationUnit}`;
+    this.paragraphSearchInput.setAttribute('aria-label', `Find a ${this.navigationUnit}`);
     this.paragraphSearchInput.setAttribute('aria-controls', 'dita-paragraph-results');
     this.paragraphSearchInput.addEventListener('input', () => this.renderParagraphResults());
     this.paragraphPopover.append(this.paragraphSearchInput);
@@ -500,7 +505,7 @@ export class DitaWidget {
     closeBtn.className = 'dita-btn dita-btn-close';
     closeBtn.textContent = '✕';
     closeBtn.setAttribute('aria-label', 'Close DitaAi');
-    closeBtn.addEventListener('click', callbacks.onClose);
+    closeBtn.addEventListener('click', () => callbacks.onClose?.());
 
     const settingsBtn = document.createElement('button');
     settingsBtn.className = 'dita-btn dita-btn-settings';
@@ -524,7 +529,7 @@ export class DitaWidget {
     this.rateInput.type = 'range';
     this.rateInput.min = '0.5';
     this.rateInput.max = '2';
-    this.rateInput.step = '0.25';
+    this.rateInput.step = String(options?.rateStep ?? 0.25);
     this.rateInput.value = String(initialRate);
     this.rateInput.className = 'dita-rate';
     this.rateInput.setAttribute('aria-label', 'Reading speed');
@@ -533,6 +538,7 @@ export class DitaWidget {
       this.rateLabel.textContent = `${rate}×`;
       callbacks.onChangeRate?.(rate);
     });
+    this.rateInput.addEventListener('change', () => callbacks.onCommitRate?.());
 
     this.rateLabel = document.createElement('span');
     this.rateLabel.className = 'dita-rate-label';
@@ -567,12 +573,10 @@ export class DitaWidget {
       this.rateLabel,
       this.volumeInput,
       this.volumeLabel,
-      selectBtn,
-      this.selectionChip,
-      dictBtn,
+      ...(this.navigationUnit === 'paragraph' ? [selectBtn, this.selectionChip, dictBtn] : []),
       this.highlightBtn,
       settingsBtn,
-      closeBtn,
+      ...(callbacks.onClose ? [closeBtn] : []),
       this.paragraphPopover,
       this.bufferProgress,
     );
@@ -732,7 +736,7 @@ export class DitaWidget {
     if (matches.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'dita-paragraph-empty';
-      empty.textContent = 'No paragraphs found';
+      empty.textContent = `No ${this.navigationUnit}s found`;
       this.paragraphPopover.append(empty);
     }
     this.markActiveParagraphItem();

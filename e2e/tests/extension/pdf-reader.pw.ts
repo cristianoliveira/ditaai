@@ -16,7 +16,7 @@ import { type FixtureServer, startFixtureServer } from '../../helpers/fixture-se
  * Contract (Dave, task #1): viewer opens at
  * `chrome-extension://<id>/pdf-reader.html?request=<opaque-id>`; state
  * `#pdf-reader[data-pdf-state=loading|ready|error]`; status
- * `#pdf-status[role=status|alert]`; controls `button[data-action=...]`;
+ * `#pdf-status[role=status|alert]`; shared DitaAi playback widget;
  * page position `output#pdf-page-position` = `Page N of M`; page sections
  * `[data-page-number]`; active word `mark[data-active-word=true]`.
  */
@@ -167,7 +167,7 @@ test.describe('PDF dictation', () => {
       await expect(reader.locator('[data-page-number="2"]')).toBeVisible();
 
       await recordActiveWords(reader);
-      await reader.locator('button[data-action="play"]').click();
+      await reader.getByRole('button', { name: 'Play page audio' }).click();
 
       // Narration order: page-1 words first, then page-2 words.
       await expect
@@ -196,7 +196,7 @@ test.describe('PDF dictation', () => {
         timeout: 10_000,
       });
 
-      await reader.locator('button[data-action="stop"]').click();
+      await reader.getByRole('button', { name: 'Stop page audio' }).click();
       await expect(reader.locator('mark[data-active-word="true"]')).toHaveCount(0);
 
       expect(external.size, `unexpected external requests: ${[...external].join(', ')}`).toBe(0);
@@ -218,18 +218,17 @@ test.describe('PDF dictation', () => {
       });
 
       await recordActiveWords(reader);
-      await reader.locator('button[data-action="play"]').click();
+      await reader.getByRole('button', { name: 'Play page audio' }).click();
       // Wait until narration is inside page 1, then pause.
       await expect
         .poll(async () => (await observedWords(reader)).length, { timeout: 10_000 })
         .toBeGreaterThan(0);
-      await reader.locator('button[data-action="pause"]').click();
+      await reader.getByRole('button', { name: 'Pause page audio' }).click();
       await expect(reader.locator('#pdf-status')).toHaveText('Paused');
       const wordsAtPause = (await observedWords(reader)).slice();
 
-      // The user-facing resume path: pressing Play while paused must continue,
-      // not restart from the first word — the first word stays unique.
-      await reader.locator('button[data-action="play"]').click();
+      // Resume must continue without repeating the first word.
+      await reader.getByRole('button', { name: 'Resume page audio' }).click();
       await expect
         .poll(async () => (await observedWords(reader)).length, { timeout: 10_000 })
         .toBeGreaterThan(wordsAtPause.length);
@@ -238,7 +237,7 @@ test.describe('PDF dictation', () => {
       const firstWords = words.filter((w) => w.word === 'Orchid');
       expect(firstWords).toHaveLength(1);
 
-      await reader.locator('button[data-action="stop"]').click();
+      await reader.getByRole('button', { name: 'Stop page audio' }).click();
       expect(errors).toEqual([]);
     } finally {
       await harness.close();
@@ -257,7 +256,7 @@ test.describe('PDF dictation', () => {
       });
 
       await recordActiveWords(reader);
-      await reader.locator('button[data-action="play"]').click();
+      await reader.getByRole('button', { name: 'Play page audio' }).click();
       // Reach page 2, then pause: the DOM freezes, so the active-word count is
       // observable without racing 50ms boundaries.
       await expect
@@ -265,14 +264,14 @@ test.describe('PDF dictation', () => {
           timeout: 20_000,
         })
         .toBe(true);
-      await reader.locator('button[data-action="pause"]').click();
+      await reader.getByRole('button', { name: 'Pause page audio' }).click();
       await expect(reader.locator('#pdf-status')).toHaveText('Paused');
 
       // data-active-word marks exactly the spoken word: page 1's last word must
       // not stay marked while page 2 narrates.
       await expect(reader.locator('mark[data-active-word="true"]')).toHaveCount(1);
 
-      await reader.locator('button[data-action="stop"]').click();
+      await reader.getByRole('button', { name: 'Stop page audio' }).click();
       expect(errors).toEqual([]);
     } finally {
       await harness.close();
@@ -305,7 +304,7 @@ test.describe('PDF dictation', () => {
       await expect(reader.locator('[data-page-number="1"] .textLayer span').first()).toBeVisible();
 
       await recordActiveWords(reader);
-      await reader.locator('button[data-action="play"]').click();
+      await reader.getByRole('button', { name: 'Play page audio' }).click();
       await expect
         .poll(async () => reader.locator('.textLayer mark[data-active-word="true"]').count(), {
           timeout: 10_000,
@@ -326,7 +325,7 @@ test.describe('PDF dictation', () => {
         expect(markBox.y + markBox.height).toBeLessThanOrEqual(pageBox.y + pageBox.height);
       }
 
-      await reader.locator('button[data-action="stop"]').click();
+      await reader.getByRole('button', { name: 'Stop page audio' }).click();
       expect(errors).toEqual([]);
     } finally {
       await harness.close();
@@ -351,15 +350,15 @@ test.describe('PDF dictation', () => {
 
       // Pause to freeze state, then walk to page 5: the window follows and the
       // early canvases are released — memory stays bounded on any page count.
-      await reader.locator('button[data-action="play"]').click();
+      await reader.getByRole('button', { name: 'Play page audio' }).click();
       await expect
         .poll(async () => reader.locator('mark[data-active-word="true"]').count(), {
           timeout: 10_000,
         })
         .toBeGreaterThan(0);
-      await reader.locator('button[data-action="pause"]').click();
+      await reader.getByRole('button', { name: 'Pause page audio' }).click();
       for (let i = 0; i < 4; i++) {
-        await reader.locator('button[data-action="next"]').click();
+        await reader.getByRole('button', { name: 'Next page' }).click();
       }
       await expect(reader.locator('[data-page-number="5"] canvas')).toBeVisible({
         timeout: 20_000,
@@ -367,7 +366,7 @@ test.describe('PDF dictation', () => {
       await expect(reader.locator('[data-page-number="1"] canvas')).toHaveCount(0);
       await expect(canvas).toHaveCount(2);
 
-      await reader.locator('button[data-action="stop"]').click();
+      await reader.getByRole('button', { name: 'Stop page audio' }).click();
       expect(errors).toEqual([]);
     } finally {
       await harness.close();
@@ -482,7 +481,7 @@ test.describe('PDF dictation', () => {
         });
       });
 
-      await reader.locator('button[data-action="play"]').click();
+      await reader.getByRole('button', { name: 'Play page audio' }).click();
 
       // Every spoken word on both pages must be covered by the highlight.
       // Wait for natural end (status 'Finished') so the full sequence lands.
@@ -539,8 +538,8 @@ test.describe('PDF dictation', () => {
       const status = reader.locator('#pdf-status');
       await expect(status).toBeVisible();
       await expect(status).toHaveAttribute('role', 'alert');
-      // Non-speaking state: pressing play must not fabricate narration.
-      await reader.locator('button[data-action="play"]').click();
+      // An unreadable document must not offer playback.
+      await expect(reader.getByRole('region', { name: 'DitaAi playback controls' })).toHaveCount(0);
       await expect(reader.locator('mark')).toHaveCount(0);
       await expect(reader.locator('#pdf-reader')).toHaveAttribute('data-pdf-state', 'error');
       await expect(reader.locator('output#pdf-page-position')).toHaveText('');
@@ -565,7 +564,7 @@ test.describe('PDF dictation', () => {
       const status = reader.locator('#pdf-status');
       await expect(status).toBeVisible();
       await expect(status).toHaveAttribute('role', 'alert');
-      await reader.locator('button[data-action="play"]').click();
+      await expect(reader.getByRole('region', { name: 'DitaAi playback controls' })).toHaveCount(0);
       await expect(reader.locator('mark')).toHaveCount(0);
       await expect(reader.locator('#pdf-reader')).toHaveAttribute('data-pdf-state', 'error');
       await expect(reader.locator('output#pdf-page-position')).toHaveText('');
@@ -589,26 +588,27 @@ test.describe('PDF dictation', () => {
       const position = reader.locator('#pdf-page-position');
 
       await recordActiveWords(reader);
-      await reader.locator('button[data-action="play"]').click();
+      await reader.getByRole('button', { name: 'Play page audio' }).click();
       await expect
         .poll(async () => (await observedWords(reader)).length, { timeout: 10_000 })
         .toBeGreaterThan(0);
 
       // Paused: jumps move the position without narrating (deterministic — the
       // DOM and sequencer state are frozen).
-      await reader.locator('button[data-action="pause"]').click();
+      await reader.getByRole('button', { name: 'Pause page audio' }).click();
       await expect(reader.locator('#pdf-status')).toHaveText('Paused');
-      await reader.locator('button[data-action="next"]').click();
+      await reader.getByRole('button', { name: 'Next page' }).click();
       await expect(position).toHaveText('Page 2 of 2');
       await expect(reader.locator('#pdf-status')).toHaveText('Paused');
-      await reader.locator('button[data-action="previous"]').click();
+      await reader.getByRole('button', { name: 'Previous page' }).click();
       await expect(position).toHaveText('Page 1 of 2');
 
-      // Resume after jumping: narration continues from the targeted page.
-      await reader.locator('button[data-action="next"]').click();
+      // The shared navigator can also select a page directly while paused.
+      await reader.getByRole('button', { name: 'Jump to page' }).click();
+      await reader.getByRole('option', { name: 'Page 2', exact: true }).click();
       await expect(position).toHaveText('Page 2 of 2');
       const wordsBeforeResume = (await observedWords(reader)).length;
-      await reader.locator('button[data-action="play"]').click();
+      await reader.getByRole('button', { name: 'Resume page audio' }).click();
       await expect
         .poll(
           async () => {
@@ -620,10 +620,10 @@ test.describe('PDF dictation', () => {
         .toBe(true);
 
       // Idle after stop: next starts playback directly at page 2.
-      await reader.locator('button[data-action="stop"]').click();
+      await reader.getByRole('button', { name: 'Stop page audio' }).click();
       await expect(reader.locator('#pdf-status')).toHaveText('Ready to listen');
       const wordsBeforeIdleJump = (await observedWords(reader)).length;
-      await reader.locator('button[data-action="next"]').click();
+      await reader.getByRole('button', { name: 'Next page' }).click();
       await expect(position).toHaveText('Page 2 of 2');
       // Started at the target: only page-2 words are spoken — a restart would
       // resurface page-1 words here.
@@ -640,7 +640,7 @@ test.describe('PDF dictation', () => {
       expect(idleJumpWords.every((entry) => entry.page === '2')).toBe(true);
       expect(idleJumpWords.length).toBeGreaterThan(0);
 
-      await reader.locator('button[data-action="stop"]').click();
+      await reader.getByRole('button', { name: 'Stop page audio' }).click();
       expect(errors).toEqual([]);
     } finally {
       await harness.close();
@@ -666,7 +666,7 @@ test.describe('PDF dictation', () => {
         timeout: 20_000,
       });
 
-      const slider = reader.locator('#pdf-rate[data-role="rate"]');
+      const slider = reader.getByRole('slider', { name: 'Reading speed' });
       await expect(slider).toHaveValue('1.5');
 
       // Range inputs don't accept fill(); set the value and dispatch the same
@@ -730,7 +730,7 @@ test.describe('PDF dictation', () => {
       });
 
       await recordActiveWords(reader);
-      await reader.locator('button[data-action="play"]').click();
+      await reader.getByRole('button', { name: 'Play page audio' }).click();
       await expect
         .poll(async () => (await observedWords(reader)).at(0), { timeout: 30_000 })
         .toEqual({ page: '1', word: 'Orchid' });
@@ -747,7 +747,7 @@ test.describe('PDF dictation', () => {
         timeout: 10_000,
       });
 
-      await reader.locator('button[data-action="stop"]').click();
+      await reader.getByRole('button', { name: 'Stop page audio' }).click();
       // The designed installed→fallback transition logs an error; anything
       // else must fail the test.
       const unexpected = errors.filter((line) => !line.includes('installed-voice'));

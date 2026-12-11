@@ -154,6 +154,22 @@ describe('PdfPlayer', () => {
     expect(activeWord?.textContent).toBe('Cedar');
   });
 
+  it('keeps narrating when word highlighting is switched off', () => {
+    player.show(twoPageDocument());
+    void player.play();
+    sequencer.emitBoundary({ charIndex: 0, charLength: 6 });
+    expect(elements.pages.querySelector('mark[data-active-word]')?.textContent).toBe('Orchid');
+
+    player.setHighlightEnabled(false);
+    sequencer.emitBoundary({ charIndex: 7, charLength: 5 });
+    expect(elements.pages.querySelector('mark[data-active-word]')).toBeNull();
+    expect(sequencer.getState().playing).toBe(true);
+
+    player.setHighlightEnabled(true);
+    sequencer.emitBoundary({ charIndex: 13, charLength: 3 });
+    expect(elements.pages.querySelector('mark[data-active-word]')?.textContent).toBe('the');
+  });
+
   it('stops narration and clears highlights', async () => {
     player.show(twoPageDocument());
     player.play();

@@ -4,7 +4,7 @@
 // browser-speech fallback; boundaries are relayed or native, so the
 // spoken-word highlight works either way).
 import { FakeBoundaryReader } from '../../content/fake-reader';
-import { PdfPlayer, type PdfSequencer } from '../../content/pdf-player';
+import { PdfPlayer } from '../../content/pdf-player';
 import { SegmentSequencer } from '../../domain/audio/sequencer';
 import { InstalledVoiceReader } from '../../infra/audio/installed-voice-reader';
 import { SpeechSynthesisReader } from '../../infra/audio/speech-synthesis-reader';
@@ -18,10 +18,10 @@ import {
   openPdfDocument,
 } from '../../infra/pdf/pdf-document';
 import { logger } from '../../lib/logger';
-import { PAUSE_ICON, PLAY_ICON, STOP_ICON } from '../../ui/icons';
-import { theme } from '../../ui/theme';
+import { DitaWidget } from '../../ui/widget';
 
 const REQUEST_ID_PARAM = 'request';
+const VOLUME_PREF = 'playbackVolume';
 
 function testReaderRequested(): boolean {
   // Query param or the same `data-dita-test-reader` attribute the content
@@ -43,11 +43,14 @@ async function main(): Promise<void> {
   const reader = testReaderRequested()
     ? new FakeBoundaryReader()
     : new InstalledVoiceReader(new RuntimeInstalledVoiceReader(), new SpeechSynthesisReader());
-  const sequencer: PdfSequencer = new SegmentSequencer(reader);
+  const sequencer = new SegmentSequencer(reader);
+  const rateStore = new ChromePlaybackRateStore();
   let opened: OpenedPdfDocument | null = null;
+  let widget: DitaWidget | null = null;
   const player = new PdfPlayer(sequencer, {
     elements: { root, status, position, pages },
     saveRate: (rate) => rateStore.save(rate),
+    onPositionChange: (index) => widget?.setCurrentParagraph(index),
     renderPage: (page, canvas, layer, width) =>
       opened?.renderPage(page, canvas, layer, width) ?? Promise.resolve(),
     cancelRender: (page) => opened?.cancelRender(page),
@@ -55,49 +58,12 @@ async function main(): Promise<void> {
 
   const unload = (): void => {
     sequencer.stop();
+    widget?.unmount();
     void opened?.destroy();
     opened = null;
     if (requestId) void store.clear(requestId);
   };
   window.addEventListener('pagehide', unload, { once: true });
-
-  const rateStore = new ChromePlaybackRateStore();
-  player.applyRate(await rateStore.load());
-  const rate = document.querySelector<HTMLInputElement>('[data-role="rate"]');
-  if (rate) {
-    rate.value = String(player.currentRate);
-    rate.addEventListener('input', () => player.applyRate(Number(rate.value)));
-    rate.addEventListener('change', () => void player.commitRate());
-  }
-
-  const play = document.querySelector<HTMLButtonElement>('[data-action="play"]');
-  const pause = document.querySelector<HTMLButtonElement>('[data-action="pause"]');
-  const stop = document.querySelector<HTMLButtonElement>('[data-action="stop"]');
-  const previous = document.querySelector<HTMLButtonElement>('[data-action="previous"]');
-  const next = document.querySelector<HTMLButtonElement>('[data-action="next"]');
-  root.style.setProperty('--dita-accent', theme.accent);
-  root.style.setProperty('--dita-accent-hover', theme.accentHover);
-  root.style.setProperty('--dita-stop', theme.stop);
-  root.style.setProperty('--dita-stop-hover', theme.stopHover);
-  for (const [button, icon] of [
-    [play, PLAY_ICON],
-    [pause, PAUSE_ICON],
-    [stop, STOP_ICON],
-  ] as const) {
-    if (button) button.innerHTML = icon;
-  }
-
-  play?.addEventListener('click', () => {
-    if (sequencer.getState().paused) {
-      player.resume();
-      return;
-    }
-    void player.play(player.selectedIndex() ?? 0);
-  });
-  pause?.addEventListener('click', () => player.pause());
-  stop?.addEventListener('click', () => player.stop());
-  previous?.addEventListener('click', () => player.jump('backward'));
-  next?.addEventListener('click', () => player.jump('forward'));
 
   if (!requestId) {
     player.fail('Open this reader from the DitaAi popup on a PDF page.');
@@ -114,10 +80,50 @@ async function main(): Promise<void> {
   }
 
   try {
+    const [rate, prefs] = await Promise.all([
+      rateStore.load(),
+      chrome.storage.local.get(VOLUME_PREF).catch(() => ({ [VOLUME_PREF]: 1 })),
+    ]);
+    const storedVolume = prefs[VOLUME_PREF];
+    const volume = typeof storedVolume === 'number' ? Math.min(1, Math.max(0, storedVolume)) : 1;
+    player.applyRate(rate);
+    sequencer.setVolume(volume);
     opened = await openPdfDocument(sourceUrl, fetch, {
       standardFontDataUrl: chrome.runtime.getURL('pdfjs/standard_fonts/'),
     });
+    widget = new DitaWidget(
+      {
+        onPlay: () => void player.play(player.selectedIndex() ?? 0),
+        onPause: () => player.pause(),
+        onResume: () => player.resume(),
+        onStop: () => player.stop(),
+        onJump: (direction) => player.jump(direction),
+        onJumpToParagraph: (index) => player.jumpTo(index),
+        onToggleHighlight: (enabled) => player.setHighlightEnabled(enabled),
+        onChangeRate: (rate) => player.applyRate(rate),
+        onCommitRate: () => void player.commitRate(),
+        onChangeVolume: (volume) => {
+          sequencer.setVolume(volume);
+          void chrome.storage.local.set({ [VOLUME_PREF]: volume });
+        },
+        onSettings: () => {
+          void chrome.runtime.sendMessage({
+            dest: 'background',
+            method: 'openVoicesPage',
+            args: [],
+          });
+        },
+      },
+      { navigationUnit: 'page', rate: player.currentRate, rateStep: 0.05, volume },
+    );
+    widget.setParagraphs(
+      opened.text.pages
+        .filter((page) => page.text)
+        .map((page, index) => ({ value: index, label: `Page ${page.pageNumber}` })),
+    );
+    sequencer.onStateChange = (state) => widget?.reflect(state);
     player.show(opened.text);
+    widget.mount();
   } catch (error) {
     if (error instanceof PdfDocumentError) {
       player.fail(error.message);
